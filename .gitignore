@@ -46,3 +46,6 @@ yarn.lock
 *.pem
 *.zip
 
+# Test files
+card-test.html
+

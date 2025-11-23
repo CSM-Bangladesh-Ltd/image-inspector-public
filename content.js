@@ -31,7 +31,7 @@ class ImageInspector {
 
   async init() {
     this.injectStyles();
-    
+
     if (document.body) {
       await this.createToggleButton(null);
       this.attachImageListeners();
@@ -51,7 +51,7 @@ class ImageInspector {
       "toggleButtonPosition",
     ]);
     this.isEnabled = result.imageDataEnabled !== false;
-    
+
     if (this.toggleButton) {
       this.updateToggleButtonState(result.toggleButtonPosition);
       setTimeout(() => {
@@ -92,12 +92,18 @@ class ImageInspector {
     `;
 
     if (savedPosition) {
-      if (savedPosition.right !== undefined && savedPosition.bottom !== undefined) {
+      if (
+        savedPosition.right !== undefined &&
+        savedPosition.bottom !== undefined
+      ) {
         this.toggleButton.style.right = `${savedPosition.right}px`;
         this.toggleButton.style.bottom = `${savedPosition.bottom}px`;
         this.toggleButton.style.left = "auto";
         this.toggleButton.style.top = "auto";
-      } else if (savedPosition.left !== undefined && savedPosition.top !== undefined) {
+      } else if (
+        savedPosition.left !== undefined &&
+        savedPosition.top !== undefined
+      ) {
         this.toggleButton.style.left = `${savedPosition.left}px`;
         this.toggleButton.style.top = `${savedPosition.top}px`;
         this.toggleButton.style.right = "auto";
@@ -153,10 +159,16 @@ class ImageInspector {
     let currentRight = parseFloat(this.toggleButton.style.right);
     let currentBottom = parseFloat(this.toggleButton.style.bottom);
 
-    const isUsingLeftTop = !isNaN(currentLeft) && this.toggleButton.style.left !== "" && 
-                          !isNaN(currentTop) && this.toggleButton.style.top !== "";
-    const isUsingRightBottom = !isNaN(currentRight) && this.toggleButton.style.right !== "auto" && 
-                              !isNaN(currentBottom) && this.toggleButton.style.bottom !== "auto";
+    const isUsingLeftTop =
+      !isNaN(currentLeft) &&
+      this.toggleButton.style.left !== "" &&
+      !isNaN(currentTop) &&
+      this.toggleButton.style.top !== "";
+    const isUsingRightBottom =
+      !isNaN(currentRight) &&
+      this.toggleButton.style.right !== "auto" &&
+      !isNaN(currentBottom) &&
+      this.toggleButton.style.bottom !== "auto";
 
     let actualLeft, actualTop;
 
@@ -182,7 +194,9 @@ class ImageInspector {
     const distanceFromRight = viewportWidth - newLeft - buttonWidth;
     const distanceFromBottom = viewportHeight - newTop - buttonHeight;
 
-    const useRightBottom = distanceFromRight < distanceFromLeft || distanceFromBottom < distanceFromTop;
+    const useRightBottom =
+      distanceFromRight < distanceFromLeft ||
+      distanceFromBottom < distanceFromTop;
 
     if (useRightBottom) {
       const newRight = viewportWidth - newLeft - buttonWidth;
@@ -226,12 +240,18 @@ class ImageInspector {
     icon.className = `fas fa-${this.isEnabled ? "image" : "times"} toggle-icon`;
 
     if (savedPosition) {
-      if (savedPosition.right !== undefined && savedPosition.bottom !== undefined) {
+      if (
+        savedPosition.right !== undefined &&
+        savedPosition.bottom !== undefined
+      ) {
         this.toggleButton.style.right = `${savedPosition.right}px`;
         this.toggleButton.style.bottom = `${savedPosition.bottom}px`;
         this.toggleButton.style.left = "auto";
         this.toggleButton.style.top = "auto";
-      } else if (savedPosition.left !== undefined && savedPosition.top !== undefined) {
+      } else if (
+        savedPosition.left !== undefined &&
+        savedPosition.top !== undefined
+      ) {
         this.toggleButton.style.left = `${savedPosition.left}px`;
         this.toggleButton.style.top = `${savedPosition.top}px`;
         this.toggleButton.style.right = "auto";
@@ -342,7 +362,7 @@ class ImageInspector {
       if (rect.left > maxX - threshold || rect.top > maxY - threshold) {
         const right = window.innerWidth - rect.left - buttonWidth;
         const bottom = window.innerHeight - rect.top - buttonHeight;
-        
+
         this.toggleButton.style.left = "auto";
         this.toggleButton.style.top = "auto";
         this.toggleButton.style.right = `${right}px`;
@@ -379,9 +399,9 @@ class ImageInspector {
   setupCardDragFunctionality() {
     if (!this.currentPopup) return;
 
-    const cardHeader = this.currentPopup.querySelector(".card-header");
-    const cardContent = this.currentPopup.querySelector(".card-content");
-    const cardFooter = this.currentPopup.querySelector(".card-footer");
+    const cardHeader = this.currentPopup.querySelector(".fidp-card-header");
+    const cardContent = this.currentPopup.querySelector(".fidp-card-content");
+    const cardFooter = this.currentPopup.querySelector(".fidp-card-footer");
 
     if (cardHeader) {
       cardHeader.style.cursor = "move";
@@ -394,8 +414,8 @@ class ImageInspector {
         e.target.closest("button") ||
         e.target.tagName === "A" ||
         e.target.closest("a") ||
-        e.target.closest(".copy-btn") ||
-        e.target.closest(".footer-badge")
+        e.target.closest(".fidp-copy-btn") ||
+        e.target.closest(".fidp-footer-badge")
       ) {
         return;
       }
@@ -431,7 +451,7 @@ class ImageInspector {
       cardFooter.style.cursor = "move";
       cardFooter.style.userSelect = "none";
       cardFooter.addEventListener("mousedown", (e) => {
-        if (!e.target.closest(".footer-badge")) {
+        if (!e.target.closest(".fidp-footer-badge")) {
           handleDragStart(e);
         }
       });
@@ -502,7 +522,9 @@ class ImageInspector {
 
       const icon = button.querySelector("i");
       if (icon) {
-        icon.className = `fas fa-${this.isEnabled ? "image" : "times"} toggle-icon`;
+        icon.className = `fas fa-${
+          this.isEnabled ? "image" : "times"
+        } toggle-icon`;
       }
     }
 
@@ -523,8 +545,12 @@ class ImageInspector {
     this.boundHandleMouseOver = this.handleMouseOver.bind(this);
     this.boundHandleMouseOut = this.handleMouseOut.bind(this);
 
-    document.addEventListener("mouseover", this.boundHandleMouseOver, { passive: true });
-    document.addEventListener("mouseout", this.boundHandleMouseOut, { passive: true });
+    document.addEventListener("mouseover", this.boundHandleMouseOver, {
+      passive: true,
+    });
+    document.addEventListener("mouseout", this.boundHandleMouseOut, {
+      passive: true,
+    });
   }
 
   handleMouseOver(event) {
@@ -572,6 +598,8 @@ class ImageInspector {
     }
 
     const relatedTarget = event.relatedTarget;
+    
+    // If mouse is moving to the popup, don't hide
     if (
       relatedTarget &&
       this.currentPopup &&
@@ -580,9 +608,15 @@ class ImageInspector {
       return;
     }
 
+    // If mouse is moving to another image, don't hide (will be handled by handleMouseOver)
+    if (relatedTarget && relatedTarget.closest("img")) {
+      return;
+    }
+
+    // Mouse has left the image and not going to popup or another image - hide immediately
     this.hideTimeout = setTimeout(() => {
       this.hideImageData();
-    }, 100);
+    }, 50);
   }
 
   showImageData(img, event) {
@@ -604,57 +638,119 @@ class ImageInspector {
     this.currentPopup.id = "fetch-image-data-popup";
     this.currentPopup.innerHTML = this.createPopupHTML(imageData, img);
 
+    // Append to DOM first (off-screen) to measure actual dimensions
+    this.currentPopup.style.cssText = `
+      position: absolute;
+      left: -9999px;
+      top: -9999px;
+      visibility: hidden;
+      z-index: 2147483647;
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    `;
+    document.body.appendChild(this.currentPopup);
+
+    // Measure actual popup dimensions
+    const popupRect = this.currentPopup.getBoundingClientRect();
+    const popupWidth = popupRect.width;
+    const popupHeight = popupRect.height;
+
     const rect = img.getBoundingClientRect();
-    const popup = this.currentPopup;
-
-    const popupWidth = 480;
-    const popupHeight = 300;
-
-    let left = rect.left + window.scrollX + 5;
-    let top = rect.bottom + window.scrollY + 5;
+    const spacing = 10;
 
     const viewportRight = window.scrollX + window.innerWidth;
     const viewportBottom = window.scrollY + window.innerHeight;
     const viewportTop = window.scrollY;
     const viewportLeft = window.scrollX;
 
-    if (left + popupWidth > viewportRight) {
-      left = rect.right + window.scrollX - popupWidth - 5;
-      if (left < viewportLeft) {
-        left = viewportLeft + 5;
-      }
+    const imageRight = rect.right + window.scrollX;
+    const imageLeft = rect.left + window.scrollX;
+    const imageTop = rect.top + window.scrollY;
+    const imageBottom = rect.bottom + window.scrollY;
+
+    let left, top;
+    let positionPreference = [];
+
+    const spaceRight = viewportRight - imageRight;
+    const spaceLeft = imageLeft - viewportLeft;
+    const spaceBottom = viewportBottom - imageBottom;
+    const spaceTop = imageTop - viewportTop;
+
+    if (spaceRight >= popupWidth + spacing) {
+      positionPreference.push({ side: "right", space: spaceRight });
+    }
+    if (spaceLeft >= popupWidth + spacing) {
+      positionPreference.push({ side: "left", space: spaceLeft });
+    }
+    if (spaceBottom >= popupHeight + spacing) {
+      positionPreference.push({ side: "bottom", space: spaceBottom });
+    }
+    if (spaceTop >= popupHeight + spacing) {
+      positionPreference.push({ side: "top", space: spaceTop });
     }
 
-    if (top + popupHeight > viewportBottom) {
-      top = rect.top + window.scrollY - popupHeight - 5;
-      if (top < viewportTop) {
-        top = viewportTop + 5;
+    positionPreference.sort((a, b) => b.space - a.space);
+
+    if (positionPreference.length > 0) {
+      const preferred = positionPreference[0].side;
+
+      if (preferred === "right") {
+        left = imageRight + spacing;
+        top = imageTop;
+      } else if (preferred === "left") {
+        left = imageLeft - popupWidth - spacing;
+        top = imageTop;
+      } else if (preferred === "bottom") {
+        left = imageLeft;
+        top = imageBottom + spacing;
+      } else {
+        left = imageLeft;
+        top = imageTop - popupHeight - spacing;
       }
-    } else if (top < viewportTop) {
-      top = viewportTop + 5;
+    } else {
+      // Fallback: position at bottom-right of image, clamped to viewport
+      left = imageRight + spacing;
+      top = imageBottom + spacing;
     }
 
-    popup.style.cssText = `
+    // Ensure the popup stays within viewport bounds
+    // Clamp left position
+    left = Math.max(viewportLeft + spacing, Math.min(left, viewportRight - popupWidth - spacing));
+    // Clamp top position - ensure footer doesn't overflow
+    top = Math.max(viewportTop + spacing, Math.min(top, viewportBottom - popupHeight - spacing));
+
+    // Update popup position and make it visible
+    this.currentPopup.style.cssText = `
       position: absolute;
       left: ${left}px;
       top: ${top}px;
-      z-index: 10001;
+      z-index: 2147483647;
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      visibility: visible;
     `;
-
-    document.body.appendChild(popup);
     this.setupCardDragFunctionality();
 
-    popup.addEventListener("mouseenter", () => {
+    this.currentPopup.addEventListener("mouseenter", (e) => {
       if (this.hideTimeout) {
         clearTimeout(this.hideTimeout);
         this.hideTimeout = null;
       }
     });
 
-    popup.addEventListener("mouseleave", () => {
-      if (!this.isCardDragging) {
-        this.hideImageData();
+    this.currentPopup.addEventListener("mouseleave", (e) => {
+      if (this.isCardDragging) return;
+      
+      // Check if mouse is moving to the image
+      const relatedTarget = e.relatedTarget;
+      if (relatedTarget && this.currentImage && this.currentImage.contains(relatedTarget)) {
+        return;
       }
+      
+      // Mouse left popup and not going to image - hide immediately
+      this.hideImageData();
     });
 
     this.attachCopyListeners();
@@ -766,9 +862,11 @@ class ImageInspector {
   updatePopupData(size, loadTime) {
     if (!this.currentPopup) return;
 
-    const sizeBadge = this.currentPopup.querySelector(".size-badge .badge-value");
+    const sizeBadge = this.currentPopup.querySelector(
+      ".fidp-size-badge .fidp-badge-value"
+    );
     const loadTimeBadge = this.currentPopup.querySelector(
-      ".intrinsic-badge .badge-value"
+      ".fidp-intrinsic-badge .fidp-badge-value"
     );
 
     if (sizeBadge) {
@@ -790,7 +888,6 @@ class ImageInspector {
       this.hideTimeout = null;
     }
   }
-
 
   getImageName(img) {
     const src = img.src || img.getAttribute("src") || "";
@@ -848,108 +945,108 @@ class ImageInspector {
     const escapedTitle = this.escapeHtml(data.title);
 
     return `
-      <div class="image-data-card">
-      <div class="card-header">
+      <div class="fidp-image-data-card">
+      <div class="fidp-card-header">
         <h3>
           <i class="fas fa-image"></i>
           Image Inspector
         </h3>
       </div>
-      <div class="card-content">
-        <div class="data-row">
+      <div class="fidp-card-content">
+        <div class="fidp-data-row">
           <label style="color: #007bff">
             <i class="fas fa-link" style="color: #007bff"></i>
             Path:
           </label>
-          <div class="data-value">
-            <span class="value-text">${escapedSrc}</span>
-            <button class="copy-btn" data-copy="${escapedSrc}">
+          <div class="fidp-data-value">
+            <span class="fidp-value-text">${escapedSrc}</span>
+            <button class="fidp-copy-btn" data-copy="${escapedSrc}">
               <i class="fas fa-copy"></i>
             </button>
           </div>
         </div>
 
-        <div class="data-row">
+        <div class="fidp-data-row">
           <label style="color: #7c3aed">
             <i class="fas fa-file" style="color: #7c3aed"></i>
             Name:
           </label>
-          <div class="data-value">
-            <span class="value-text">${escapedName}</span>
-            <button class="copy-btn" data-copy="${escapedName}">
+          <div class="fidp-data-value">
+            <span class="fidp-value-text">${escapedName}</span>
+            <button class="fidp-copy-btn" data-copy="${escapedName}">
               <i class="fas fa-copy"></i>
             </button>
           </div>
         </div>
 
-        <div class="data-row">
+        <div class="fidp-data-row">
           <label style="color: #208142">
             <i class="fas fa-tag" style="color: #208142"></i>
             Alt:
           </label>
-          <div class="data-value">
-            <span class="value-text">${escapedAlt}</span>
-            <button class="copy-btn" data-copy="${escapedAlt}">
+          <div class="fidp-data-value">
+            <span class="fidp-value-text">${escapedAlt}</span>
+            <button class="fidp-copy-btn" data-copy="${escapedAlt}">
               <i class="fas fa-copy"></i>
             </button>
           </div>
         </div>
 
-        <div class="data-row">
+        <div class="fidp-data-row">
           <label style="color: #a83a3a">
             <i class="fas fa-heading" style="color: #a83a3a"></i>
             Title:
           </label>
-          <div class="data-value">
-            <span class="value-text">${escapedTitle}</span>
-            <button class="copy-btn" data-copy="${escapedTitle}">
+          <div class="fidp-data-value">
+            <span class="fidp-value-text">${escapedTitle}</span>
+            <button class="fidp-copy-btn" data-copy="${escapedTitle}">
               <i class="fas fa-copy"></i>
             </button>
           </div>
         </div>
       </div>
 
-      <div class="card-footer">
-        <div class="footer-row">
-          <div class="footer-badge rendered-badge">
+      <div class="fidp-card-footer">
+        <div class="fidp-footer-row">
+          <div class="fidp-footer-badge fidp-rendered-badge">
             <i class="fas fa-expand-arrows-alt"></i>
-            <span class="badge-label">Rendered</span>
-            <span class="badge-value"
+            <span class="fidp-badge-label">Rendered</span>
+            <span class="fidp-badge-value"
               >${data.renderedSize} (${data.renderedAspectRatio})</span
             >
           </div>
-          <div class="footer-badge intrinsic-ratio">
+          <div class="fidp-footer-badge fidp-intrinsic-ratio">
             <i class="fas fa-expand"></i>
-            <span class="badge-label">Intrinsic</span>
-            <span class="badge-value"
+            <span class="fidp-badge-label">Intrinsic</span>
+            <span class="fidp-badge-value"
               >${data.intrinsicSize} (${data.intrinsicAspectRatio})</span
             >
           </div>
-          <div class="footer-badge copy-tag-badge rendered-ratio" data-tag="${this.generateImageTag(
+          <div class="fidp-footer-badge fidp-copy-tag-badge fidp-rendered-ratio" data-tag="${this.generateImageTag(
             data,
             imgElement
           ).replace(/"/g, "&quot;")}">
             <i class="fas fa-code"></i>
-            <span class="badge-label">Copy Tag</span>
-            <span class="badge-value">HTML</span>
+            <span class="fidp-badge-label">Copy Tag</span>
+            <span class="fidp-badge-value">HTML</span>
           </div>
         </div>
 
-        <div class="footer-row">
-          <div class="footer-badge size-badge">
+        <div class="fidp-footer-row">
+          <div class="fidp-footer-badge fidp-size-badge">
             <i class="fas fa-weight"></i>
-            <span class="badge-label">File Size</span>
-            <span class="badge-value">${data.size}</span>
+            <span class="fidp-badge-label">File Size</span>
+            <span class="fidp-badge-value">${data.size}</span>
           </div>
-          <div class="footer-badge intrinsic-badge">
+          <div class="fidp-footer-badge fidp-intrinsic-badge">
             <i class="fas fa-clock"></i>
-            <span class="badge-label">Load Time</span>
-            <span class="badge-value">${data.loadTime}</span>
+            <span class="fidp-badge-label">Load Time</span>
+            <span class="fidp-badge-value">${data.loadTime}</span>
           </div>
-          <div class="footer-badge download-badge" data-src="${escapedSrc}">
+          <div class="fidp-footer-badge fidp-download-badge" data-src="${escapedSrc}">
             <i class="fas fa-download"></i>
-            <span class="badge-label">Download</span>
-            <span class="badge-value">Image</span>
+            <span class="fidp-badge-label">Download</span>
+            <span class="fidp-badge-value">Image</span>
           </div>
         </div>
       </div>
@@ -958,7 +1055,7 @@ class ImageInspector {
   }
 
   attachCopyListeners() {
-    const copyButtons = this.currentPopup.querySelectorAll(".copy-btn");
+    const copyButtons = this.currentPopup.querySelectorAll(".fidp-copy-btn");
     copyButtons.forEach((button) => {
       button.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -969,7 +1066,9 @@ class ImageInspector {
     });
 
     // Add copy tag functionality
-    const copyTagButton = this.currentPopup.querySelector(".copy-tag-badge");
+    const copyTagButton = this.currentPopup.querySelector(
+      ".fidp-copy-tag-badge"
+    );
     if (copyTagButton) {
       copyTagButton.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -980,7 +1079,9 @@ class ImageInspector {
     }
 
     // Add download functionality
-    const downloadButton = this.currentPopup.querySelector(".download-badge");
+    const downloadButton = this.currentPopup.querySelector(
+      ".fidp-download-badge"
+    );
     if (downloadButton) {
       downloadButton.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -1042,14 +1143,16 @@ class ImageInspector {
   }
 
   showDownloadError() {
-    const downloadButton = this.currentPopup?.querySelector(".download-badge");
+    const downloadButton = this.currentPopup?.querySelector(
+      ".fidp-download-badge"
+    );
     if (!downloadButton) return;
 
     const originalHTML = downloadButton.innerHTML;
     downloadButton.innerHTML = `
       <i class="fas fa-exclamation-triangle"></i>
-      <span class="badge-label">Error</span>
-      <span class="badge-value">Failed</span>
+      <span class="fidp-badge-label">Error</span>
+      <span class="fidp-badge-value">Failed</span>
     `;
     downloadButton.style.background = "#fee2e2";
     downloadButton.style.color = "#dc2626";
@@ -1065,8 +1168,8 @@ class ImageInspector {
     const originalHTML = button.innerHTML;
     button.innerHTML = `
       <i class="fas fa-check"></i>
-      <span class="badge-label">Copied</span>
-      <span class="badge-value">HTML</span>
+      <span class="fidp-badge-label">Copied</span>
+      <span class="fidp-badge-value">HTML</span>
     `;
     button.style.background = "#d1fae5";
     button.style.color = "#10b981";
@@ -1082,8 +1185,8 @@ class ImageInspector {
     const originalHTML = button.innerHTML;
     button.innerHTML = `
       <i class="fas fa-check"></i>
-      <span class="badge-label">Downloaded</span>
-      <span class="badge-value">Success</span>
+      <span class="fidp-badge-label">Downloaded</span>
+      <span class="fidp-badge-value">Success</span>
     `;
     button.style.background = "#d1fae5";
     button.style.color = "#10b981";
