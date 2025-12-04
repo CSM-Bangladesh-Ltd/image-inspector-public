@@ -26,6 +26,7 @@ class ImageInspector {
     this.buttonHeight = 0;
     this.rafId = null;
     this.hasDragged = false;
+    this.originalTitle = null;
     this.init();
   }
 
@@ -104,10 +105,10 @@ class ImageInspector {
         savedPosition.left !== undefined &&
         savedPosition.top !== undefined
       ) {
-        this.toggleButton.style.left = `${savedPosition.left}px`;
-        this.toggleButton.style.top = `${savedPosition.top}px`;
-        this.toggleButton.style.right = "auto";
-        this.toggleButton.style.bottom = "auto";
+      this.toggleButton.style.left = `${savedPosition.left}px`;
+      this.toggleButton.style.top = `${savedPosition.top}px`;
+      this.toggleButton.style.right = "auto";
+      this.toggleButton.style.bottom = "auto";
       }
     }
 
@@ -376,11 +377,11 @@ class ImageInspector {
         });
       } else {
         chrome.storage.local.set({
-          toggleButtonPosition: {
-            left: rect.left,
-            top: rect.top,
-          },
-        });
+        toggleButtonPosition: {
+          left: rect.left,
+          top: rect.top,
+        },
+      });
       }
 
       this.buttonWidth = 0;
@@ -491,8 +492,8 @@ class ImageInspector {
 
     this.rafId = requestAnimationFrame(() => {
       if (this.currentPopup) {
-        this.currentPopup.style.left = `${newX}px`;
-        this.currentPopup.style.top = `${newY}px`;
+    this.currentPopup.style.left = `${newX}px`;
+    this.currentPopup.style.top = `${newY}px`;
       }
       this.rafId = null;
     });
@@ -516,11 +517,11 @@ class ImageInspector {
 
     const button = this.toggleButton.querySelector(".toggle-switch");
     if (button) {
-      button.className = `toggle-switch ${
-        this.isEnabled ? "enabled" : "disabled"
-      }`;
+    button.className = `toggle-switch ${
+      this.isEnabled ? "enabled" : "disabled"
+    }`;
 
-      const icon = button.querySelector("i");
+    const icon = button.querySelector("i");
       if (icon) {
         icon.className = `fas fa-${
           this.isEnabled ? "image" : "times"
@@ -531,6 +532,17 @@ class ImageInspector {
     if (this.currentPopup) {
       this.currentPopup.remove();
       this.currentPopup = null;
+    }
+
+    // Restore title attribute if extension is being disabled
+    if (!this.isEnabled && this.currentImage && this.originalTitle !== null) {
+      if (this.originalTitle === "") {
+        this.currentImage.removeAttribute("title");
+      } else {
+        this.currentImage.title = this.originalTitle;
+      }
+      this.originalTitle = null;
+      this.currentImage = null;
     }
   }
 
@@ -561,6 +573,16 @@ class ImageInspector {
 
     if (this.currentImage === img) return;
 
+    // Restore title for previous image if switching to a new image
+    if (this.currentImage && this.originalTitle !== null) {
+      if (this.originalTitle === "") {
+        this.currentImage.removeAttribute("title");
+      } else {
+        this.currentImage.title = this.originalTitle;
+      }
+      this.originalTitle = null;
+    }
+
     if (this.hoverTimeout) {
       clearTimeout(this.hoverTimeout);
       this.hoverTimeout = null;
@@ -576,6 +598,14 @@ class ImageInspector {
     }
 
     this.currentImage = img;
+
+    // Store and remove title attribute to prevent native tooltip
+    if (img.hasAttribute("title")) {
+      this.originalTitle = img.title || "";
+      img.removeAttribute("title");
+    } else {
+      this.originalTitle = null;
+    }
 
     this.hoverTimeout = setTimeout(() => {
       if (this.currentImage === img) {
@@ -682,7 +712,7 @@ class ImageInspector {
     }
     if (spaceLeft >= popupWidth + spacing) {
       positionPreference.push({ side: "left", space: spaceLeft });
-    }
+      }
     if (spaceBottom >= popupHeight + spacing) {
       positionPreference.push({ side: "bottom", space: spaceBottom });
     }
@@ -760,12 +790,13 @@ class ImageInspector {
 
   getBasicImageData(img) {
     const imgSrc = img.src || img.getAttribute("src") || "N/A";
+    const title = this.originalTitle !== null ? this.originalTitle : (img.title || "N/A");
 
-    return {
+      return {
       src: imgSrc,
       name: this.getImageName(img),
       alt: img.alt || "N/A",
-      title: img.title || "N/A",
+      title: title,
       renderedWidth: img.width || 0,
       renderedHeight: img.height || 0,
       renderedSize: `${img.width || 0} × ${img.height || 0}`,
@@ -807,7 +838,7 @@ class ImageInspector {
         }
       } catch (e) {
         try {
-          response = await fetch(imgSrc, { cache: "force-cache" });
+        response = await fetch(imgSrc, { cache: "force-cache" });
           if (!response.ok) {
             throw new Error(`HTTP ${response.status}`);
           }
@@ -824,10 +855,10 @@ class ImageInspector {
         const parsedSize = parseInt(contentLength, 10);
         if (!isNaN(parsedSize)) {
           size = this.formatFileSize(parsedSize);
-        } else {
-          const blob = await response.blob();
+      } else {
+        const blob = await response.blob();
           size = this.formatFileSize(blob.size);
-        }
+      }
       } else {
         const blob = await response.blob();
         size = this.formatFileSize(blob.size);
@@ -882,6 +913,17 @@ class ImageInspector {
       this.currentPopup.remove();
       this.currentPopup = null;
     }
+    
+    // Restore title attribute if it was removed
+    if (this.currentImage && this.originalTitle !== null) {
+      if (this.originalTitle === "") {
+        this.currentImage.removeAttribute("title");
+      } else {
+        this.currentImage.title = this.originalTitle;
+      }
+      this.originalTitle = null;
+    }
+    
     this.currentImage = null;
     if (this.hideTimeout) {
       clearTimeout(this.hideTimeout);
@@ -908,10 +950,21 @@ class ImageInspector {
     let tag = `<img`;
 
     const attributes = imgElement.attributes;
+    let hasTitleAttribute = false;
+    
     for (let i = 0; i < attributes.length; i++) {
       const attr = attributes[i];
+      if (attr.name === "title") {
+        hasTitleAttribute = true;
+      }
       const escapedValue = attr.value.replace(/"/g, "&quot;");
       tag += ` ${attr.name}="${escapedValue}"`;
+    }
+
+    // If title was removed but we have the original, add it back
+    if (!hasTitleAttribute && this.originalTitle !== null && this.originalTitle !== "") {
+      const escapedTitle = this.originalTitle.replace(/"/g, "&quot;");
+      tag += ` title="${escapedTitle}"`;
     }
 
     tag += ` />`;

@@ -57,11 +57,11 @@
 
 #fetch-image-data-toggle .toggle-slider i.fa-image {
   color: #059669 !important;
-}
+  }
 
 #fetch-image-data-toggle .toggle-slider i.fa-times {
   color: #ef4444 !important;
-}
+  }
 
 #fetch-image-data-toggle .toggle-switch.enabled .toggle-slider {
   transform: translateX(31px) !important;
