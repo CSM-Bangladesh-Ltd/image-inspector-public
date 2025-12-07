@@ -7,11 +7,6 @@ class ImageInspector {
     this.hideTimeout = null;
     this.currentImage = null;
     this.imageCache = new Map();
-    this.isDragging = false;
-    this.dragStartX = 0;
-    this.dragStartY = 0;
-    this.buttonStartX = 0;
-    this.buttonStartY = 0;
     this.isCardDragging = false;
     this.cardDragStartX = 0;
     this.cardDragStartY = 0;
@@ -25,8 +20,14 @@ class ImageInspector {
     this.buttonWidth = 0;
     this.buttonHeight = 0;
     this.rafId = null;
-    this.hasDragged = false;
     this.originalTitle = null;
+    this.isButtonDragging = false;
+    this.buttonDragStartX = 0;
+    this.buttonDragStartY = 0;
+    this.buttonInitialX = 0;
+    this.buttonInitialY = 0;
+    this.hasDragged = false;
+    this.justFinishedDragging = false;
     this.init();
   }
 
@@ -55,8 +56,14 @@ class ImageInspector {
 
     if (this.toggleButton) {
       this.updateToggleButtonState(result.toggleButtonPosition);
+      // Only adjust position if no saved position exists, or after a delay to ensure it's within bounds
       setTimeout(() => {
-        this.adjustToggleButtonPosition();
+        if (!result.toggleButtonPosition) {
+          this.adjustToggleButtonPosition();
+        } else {
+          // Just ensure it's within bounds without changing the saved position
+          this.ensureButtonInViewport();
+        }
       }, 100);
     }
   }
@@ -90,6 +97,9 @@ class ImageInspector {
           } toggle-icon"></i>
         </div>
       </div>
+      <div class="toggle-drag-handle">
+        <i class="fas fa-grip-vertical"></i>
+      </div>
     `;
 
     if (savedPosition) {
@@ -97,18 +107,34 @@ class ImageInspector {
         savedPosition.right !== undefined &&
         savedPosition.bottom !== undefined
       ) {
-        this.toggleButton.style.right = `${savedPosition.right}px`;
-        this.toggleButton.style.bottom = `${savedPosition.bottom}px`;
-        this.toggleButton.style.left = "auto";
-        this.toggleButton.style.top = "auto";
+        this.toggleButton.style.setProperty(
+          "right",
+          `${savedPosition.right}px`,
+          "important"
+        );
+        this.toggleButton.style.setProperty(
+          "bottom",
+          `${savedPosition.bottom}px`,
+          "important"
+        );
+        this.toggleButton.style.setProperty("left", "auto", "important");
+        this.toggleButton.style.setProperty("top", "auto", "important");
       } else if (
         savedPosition.left !== undefined &&
         savedPosition.top !== undefined
       ) {
-      this.toggleButton.style.left = `${savedPosition.left}px`;
-      this.toggleButton.style.top = `${savedPosition.top}px`;
-      this.toggleButton.style.right = "auto";
-      this.toggleButton.style.bottom = "auto";
+        this.toggleButton.style.setProperty(
+          "left",
+          `${savedPosition.left}px`,
+          "important"
+        );
+        this.toggleButton.style.setProperty(
+          "top",
+          `${savedPosition.top}px`,
+          "important"
+        );
+        this.toggleButton.style.setProperty("right", "auto", "important");
+        this.toggleButton.style.setProperty("bottom", "auto", "important");
       }
     }
 
@@ -116,17 +142,18 @@ class ImageInspector {
     this.setupDragFunctionality();
     this.setupResizeHandler();
 
-    this.toggleButton.addEventListener("click", (e) => {
-      if (this.hasDragged) {
-        e.preventDefault();
-        e.stopPropagation();
-        this.hasDragged = false;
-        return;
-      }
-      if (!this.isDragging) {
+    const toggleSwitch = this.toggleButton.querySelector(".toggle-switch");
+    if (toggleSwitch) {
+      toggleSwitch.addEventListener("click", (e) => {
+        if (this.hasDragged) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.hasDragged = false;
+          return;
+        }
         this.toggleExtension();
-      }
-    });
+      });
+    }
   }
 
   setupResizeHandler() {
@@ -138,15 +165,189 @@ class ImageInspector {
     this.resizeHandler = () => {
       clearTimeout(resizeTimeout);
       resizeTimeout = setTimeout(() => {
-        this.adjustToggleButtonPosition();
+        if (!this.isButtonDragging && !this.justFinishedDragging) {
+          this.ensureButtonInViewport();
+        }
       }, 100);
     };
 
     window.addEventListener("resize", this.resizeHandler);
   }
 
-  adjustToggleButtonPosition() {
+  setupDragFunctionality() {
     if (!this.toggleButton) return;
+
+    const dragHandle = this.toggleButton.querySelector(".toggle-drag-handle");
+    if (!dragHandle) return;
+
+    dragHandle.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      // Get current button position from getBoundingClientRect (always viewport-relative)
+      const rect = this.toggleButton.getBoundingClientRect();
+      const buttonWidth = rect.width;
+      const buttonHeight = rect.height;
+
+      // Calculate offset from mouse to button's top-left corner
+      const offsetX = e.clientX - rect.left;
+      const offsetY = e.clientY - rect.top;
+
+      this.isButtonDragging = false;
+      this.hasDragged = false;
+      this.buttonDragStartX = e.clientX;
+      this.buttonDragStartY = e.clientY;
+
+      const handleMouseMove = (moveEvent) => {
+        const deltaX = moveEvent.clientX - this.buttonDragStartX;
+        const deltaY = moveEvent.clientY - this.buttonDragStartY;
+
+        // Check if user has moved enough to consider it a drag
+        if (!this.isButtonDragging) {
+          const moveDistance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+          if (moveDistance > 5) {
+            this.isButtonDragging = true;
+            this.hasDragged = true;
+          } else {
+            return;
+          }
+        }
+
+        // Calculate new position: mouse position minus the offset
+        let newX = moveEvent.clientX - offsetX;
+        let newY = moveEvent.clientY - offsetY;
+
+        // Constrain to viewport bounds
+        const viewportWidth = window.innerWidth;
+        const viewportHeight = window.innerHeight;
+        const maxX = viewportWidth - buttonWidth;
+        const maxY = viewportHeight - buttonHeight;
+
+        newX = Math.max(0, Math.min(newX, maxX));
+        newY = Math.max(0, Math.min(newY, maxY));
+
+        // Update button position immediately using left/top with !important to override CSS
+        this.toggleButton.style.setProperty("left", `${newX}px`, "important");
+        this.toggleButton.style.setProperty("top", `${newY}px`, "important");
+        this.toggleButton.style.setProperty("right", "auto", "important");
+        this.toggleButton.style.setProperty("bottom", "auto", "important");
+      };
+
+      const handleMouseUp = (upEvent) => {
+        document.removeEventListener("mousemove", handleMouseMove);
+        document.removeEventListener("mouseup", handleMouseUp);
+
+        if (this.isButtonDragging) {
+          // Get final position from the button's current style (not getBoundingClientRect)
+          const currentLeft = parseFloat(this.toggleButton.style.left);
+          const currentTop = parseFloat(this.toggleButton.style.top);
+
+          // If we have valid left/top values, use them
+          if (
+            !isNaN(currentLeft) &&
+            !isNaN(currentTop) &&
+            this.toggleButton.style.left !== "" &&
+            this.toggleButton.style.top !== ""
+          ) {
+            const viewportWidth = window.innerWidth;
+            const viewportHeight = window.innerHeight;
+            const buttonWidth = this.toggleButton.getBoundingClientRect().width;
+            const buttonHeight =
+              this.toggleButton.getBoundingClientRect().height;
+            const threshold = 50;
+            const maxX = viewportWidth - buttonWidth;
+            const maxY = viewportHeight - buttonHeight;
+
+            // Determine if we should use right/bottom positioning
+            if (
+              currentLeft > maxX - threshold ||
+              currentTop > maxY - threshold
+            ) {
+              const right = viewportWidth - currentLeft - buttonWidth;
+              const bottom = viewportHeight - currentTop - buttonHeight;
+
+              this.toggleButton.style.setProperty("left", "auto", "important");
+              this.toggleButton.style.setProperty("top", "auto", "important");
+              this.toggleButton.style.setProperty(
+                "right",
+                `${right}px`,
+                "important"
+              );
+              this.toggleButton.style.setProperty(
+                "bottom",
+                `${bottom}px`,
+                "important"
+              );
+
+              chrome.storage.local.set({
+                toggleButtonPosition: {
+                  right: right,
+                  bottom: bottom,
+                },
+              });
+            } else {
+              // Keep using left/top and save it
+              chrome.storage.local.set({
+                toggleButtonPosition: {
+                  left: currentLeft,
+                  top: currentTop,
+                },
+              });
+            }
+          }
+
+          // Set flag to prevent adjustToggleButtonPosition from interfering
+          this.justFinishedDragging = true;
+
+          // Reset drag state after a short delay to allow click event to process
+          setTimeout(() => {
+            this.hasDragged = false;
+            this.justFinishedDragging = false;
+          }, 200);
+        }
+
+        this.isButtonDragging = false;
+      };
+
+      document.addEventListener("mousemove", handleMouseMove);
+      document.addEventListener("mouseup", handleMouseUp);
+    });
+  }
+
+  ensureButtonInViewport() {
+    if (
+      !this.toggleButton ||
+      this.isButtonDragging ||
+      this.justFinishedDragging
+    )
+      return;
+
+    const rect = this.toggleButton.getBoundingClientRect();
+    const buttonWidth = rect.width;
+    const buttonHeight = rect.height;
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+
+    // Check if button is out of bounds
+    const isOutOfBounds =
+      rect.left < 0 ||
+      rect.top < 0 ||
+      rect.right > viewportWidth ||
+      rect.bottom > viewportHeight;
+
+    if (isOutOfBounds) {
+      // Only adjust if out of bounds
+      this.adjustToggleButtonPosition();
+    }
+  }
+
+  adjustToggleButtonPosition() {
+    if (
+      !this.toggleButton ||
+      this.isButtonDragging ||
+      this.justFinishedDragging
+    )
+      return;
 
     const rect = this.toggleButton.getBoundingClientRect();
     const buttonWidth = rect.width || this.buttonWidth || 60;
@@ -163,13 +364,17 @@ class ImageInspector {
     const isUsingLeftTop =
       !isNaN(currentLeft) &&
       this.toggleButton.style.left !== "" &&
+      this.toggleButton.style.left !== "auto" &&
       !isNaN(currentTop) &&
-      this.toggleButton.style.top !== "";
+      this.toggleButton.style.top !== "" &&
+      this.toggleButton.style.top !== "auto";
     const isUsingRightBottom =
       !isNaN(currentRight) &&
       this.toggleButton.style.right !== "auto" &&
+      this.toggleButton.style.right !== "" &&
       !isNaN(currentBottom) &&
-      this.toggleButton.style.bottom !== "auto";
+      this.toggleButton.style.bottom !== "auto" &&
+      this.toggleButton.style.bottom !== "";
 
     let actualLeft, actualTop;
 
@@ -180,6 +385,7 @@ class ImageInspector {
       actualLeft = viewportWidth - currentRight - buttonWidth;
       actualTop = viewportHeight - currentBottom - buttonHeight;
     } else {
+      // Fallback to getBoundingClientRect if no style is set
       actualLeft = rect.left;
       actualTop = rect.top;
     }
@@ -203,10 +409,18 @@ class ImageInspector {
       const newRight = viewportWidth - newLeft - buttonWidth;
       const newBottom = viewportHeight - newTop - buttonHeight;
 
-      this.toggleButton.style.left = "auto";
-      this.toggleButton.style.top = "auto";
-      this.toggleButton.style.right = `${newRight}px`;
-      this.toggleButton.style.bottom = `${newBottom}px`;
+      this.toggleButton.style.setProperty("left", "auto", "important");
+      this.toggleButton.style.setProperty("top", "auto", "important");
+      this.toggleButton.style.setProperty(
+        "right",
+        `${newRight}px`,
+        "important"
+      );
+      this.toggleButton.style.setProperty(
+        "bottom",
+        `${newBottom}px`,
+        "important"
+      );
 
       chrome.storage.local.set({
         toggleButtonPosition: {
@@ -215,10 +429,10 @@ class ImageInspector {
         },
       });
     } else {
-      this.toggleButton.style.left = `${newLeft}px`;
-      this.toggleButton.style.top = `${newTop}px`;
-      this.toggleButton.style.right = "auto";
-      this.toggleButton.style.bottom = "auto";
+      this.toggleButton.style.setProperty("left", `${newLeft}px`, "important");
+      this.toggleButton.style.setProperty("top", `${newTop}px`, "important");
+      this.toggleButton.style.setProperty("right", "auto", "important");
+      this.toggleButton.style.setProperty("bottom", "auto", "important");
 
       chrome.storage.local.set({
         toggleButtonPosition: {
@@ -245,157 +459,37 @@ class ImageInspector {
         savedPosition.right !== undefined &&
         savedPosition.bottom !== undefined
       ) {
-        this.toggleButton.style.right = `${savedPosition.right}px`;
-        this.toggleButton.style.bottom = `${savedPosition.bottom}px`;
-        this.toggleButton.style.left = "auto";
-        this.toggleButton.style.top = "auto";
+        this.toggleButton.style.setProperty(
+          "right",
+          `${savedPosition.right}px`,
+          "important"
+        );
+        this.toggleButton.style.setProperty(
+          "bottom",
+          `${savedPosition.bottom}px`,
+          "important"
+        );
+        this.toggleButton.style.setProperty("left", "auto", "important");
+        this.toggleButton.style.setProperty("top", "auto", "important");
       } else if (
         savedPosition.left !== undefined &&
         savedPosition.top !== undefined
       ) {
-        this.toggleButton.style.left = `${savedPosition.left}px`;
-        this.toggleButton.style.top = `${savedPosition.top}px`;
-        this.toggleButton.style.right = "auto";
-        this.toggleButton.style.bottom = "auto";
+        this.toggleButton.style.setProperty(
+          "left",
+          `${savedPosition.left}px`,
+          "important"
+        );
+        this.toggleButton.style.setProperty(
+          "top",
+          `${savedPosition.top}px`,
+          "important"
+        );
+        this.toggleButton.style.setProperty("right", "auto", "important");
+        this.toggleButton.style.setProperty("bottom", "auto", "important");
       }
     }
   }
-
-  setupDragFunctionality() {
-    this.toggleButton.addEventListener("mousedown", (e) => {
-      if (e.target.closest(".toggle-switch")) {
-        return;
-      }
-
-      this.isDragging = false;
-      this.hasDragged = false;
-      this.dragStartX = e.clientX;
-      this.dragStartY = e.clientY;
-
-      const rect = this.toggleButton.getBoundingClientRect();
-      this.buttonStartX = rect.left;
-      this.buttonStartY = rect.top;
-
-      document.addEventListener("mousemove", this.handleDrag);
-      document.addEventListener("mouseup", this.handleDragEnd);
-      e.preventDefault();
-    });
-
-    const toggleSwitch = this.toggleButton.querySelector(".toggle-switch");
-    toggleSwitch.addEventListener("mousedown", (e) => {
-      const startX = e.clientX;
-      const startY = e.clientY;
-      this.hasDragged = false;
-
-      const checkDrag = (moveEvent) => {
-        const deltaX = Math.abs(moveEvent.clientX - startX);
-        const deltaY = Math.abs(moveEvent.clientY - startY);
-
-        if (deltaX > 5 || deltaY > 5) {
-          this.isDragging = true;
-          this.hasDragged = true;
-          this.dragStartX = moveEvent.clientX;
-          this.dragStartY = moveEvent.clientY;
-
-          const rect = this.toggleButton.getBoundingClientRect();
-          this.buttonStartX = rect.left;
-          this.buttonStartY = rect.top;
-
-          document.addEventListener("mousemove", this.handleDrag);
-          document.addEventListener("mouseup", this.handleDragEnd);
-          document.removeEventListener("mousemove", checkDrag);
-          e.preventDefault();
-        }
-      };
-
-      document.addEventListener("mousemove", checkDrag);
-
-      const cleanup = () => {
-        document.removeEventListener("mousemove", checkDrag);
-        document.removeEventListener("mouseup", cleanup);
-      };
-      document.addEventListener("mouseup", cleanup);
-    });
-  }
-
-  handleDrag = (e) => {
-    if (!this.isDragging) {
-      const deltaX = Math.abs(e.clientX - this.dragStartX);
-      const deltaY = Math.abs(e.clientY - this.dragStartY);
-      if (deltaX > 5 || deltaY > 5) {
-        this.isDragging = true;
-        this.hasDragged = true;
-        if (!this.buttonWidth || !this.buttonHeight) {
-          const rect = this.toggleButton.getBoundingClientRect();
-          this.buttonWidth = rect.width;
-          this.buttonHeight = rect.height;
-        }
-      } else {
-        return;
-      }
-    }
-
-    const deltaX = e.clientX - this.dragStartX;
-    const deltaY = e.clientY - this.dragStartY;
-
-    let newX = this.buttonStartX + deltaX;
-    let newY = this.buttonStartY + deltaY;
-
-    newX = Math.max(0, Math.min(newX, window.innerWidth - this.buttonWidth));
-    newY = Math.max(0, Math.min(newY, window.innerHeight - this.buttonHeight));
-
-    this.toggleButton.style.left = `${newX}px`;
-    this.toggleButton.style.top = `${newY}px`;
-    this.toggleButton.style.right = "auto";
-    this.toggleButton.style.bottom = "auto";
-  };
-
-  handleDragEnd = (e) => {
-    if (this.isDragging) {
-      const rect = this.toggleButton.getBoundingClientRect();
-      const buttonWidth = this.buttonWidth || rect.width;
-      const buttonHeight = this.buttonHeight || rect.height;
-      const threshold = 50;
-
-      const maxX = window.innerWidth - buttonWidth;
-      const maxY = window.innerHeight - buttonHeight;
-
-      if (rect.left > maxX - threshold || rect.top > maxY - threshold) {
-        const right = window.innerWidth - rect.left - buttonWidth;
-        const bottom = window.innerHeight - rect.top - buttonHeight;
-
-        this.toggleButton.style.left = "auto";
-        this.toggleButton.style.top = "auto";
-        this.toggleButton.style.right = `${right}px`;
-        this.toggleButton.style.bottom = `${bottom}px`;
-
-        chrome.storage.local.set({
-          toggleButtonPosition: {
-            right: right,
-            bottom: bottom,
-          },
-        });
-      } else {
-        chrome.storage.local.set({
-        toggleButtonPosition: {
-          left: rect.left,
-          top: rect.top,
-        },
-      });
-      }
-
-      this.buttonWidth = 0;
-      this.buttonHeight = 0;
-    }
-
-    this.isDragging = false;
-    document.removeEventListener("mousemove", this.handleDrag);
-    document.removeEventListener("mouseup", this.handleDragEnd);
-
-    setTimeout(() => {
-      this.hasDragged = false;
-    }, 100);
-  };
 
   setupCardDragFunctionality() {
     if (!this.currentPopup) return;
@@ -492,8 +586,8 @@ class ImageInspector {
 
     this.rafId = requestAnimationFrame(() => {
       if (this.currentPopup) {
-    this.currentPopup.style.left = `${newX}px`;
-    this.currentPopup.style.top = `${newY}px`;
+        this.currentPopup.style.left = `${newX}px`;
+        this.currentPopup.style.top = `${newY}px`;
       }
       this.rafId = null;
     });
@@ -517,11 +611,11 @@ class ImageInspector {
 
     const button = this.toggleButton.querySelector(".toggle-switch");
     if (button) {
-    button.className = `toggle-switch ${
-      this.isEnabled ? "enabled" : "disabled"
-    }`;
+      button.className = `toggle-switch ${
+        this.isEnabled ? "enabled" : "disabled"
+      }`;
 
-    const icon = button.querySelector("i");
+      const icon = button.querySelector("i");
       if (icon) {
         icon.className = `fas fa-${
           this.isEnabled ? "image" : "times"
@@ -628,7 +722,7 @@ class ImageInspector {
     }
 
     const relatedTarget = event.relatedTarget;
-    
+
     // If mouse is moving to the popup, don't hide
     if (
       relatedTarget &&
@@ -712,7 +806,7 @@ class ImageInspector {
     }
     if (spaceLeft >= popupWidth + spacing) {
       positionPreference.push({ side: "left", space: spaceLeft });
-      }
+    }
     if (spaceBottom >= popupHeight + spacing) {
       positionPreference.push({ side: "bottom", space: spaceBottom });
     }
@@ -746,9 +840,15 @@ class ImageInspector {
 
     // Ensure the popup stays within viewport bounds
     // Clamp left position
-    left = Math.max(viewportLeft + spacing, Math.min(left, viewportRight - popupWidth - spacing));
+    left = Math.max(
+      viewportLeft + spacing,
+      Math.min(left, viewportRight - popupWidth - spacing)
+    );
     // Clamp top position - ensure footer doesn't overflow
-    top = Math.max(viewportTop + spacing, Math.min(top, viewportBottom - popupHeight - spacing));
+    top = Math.max(
+      viewportTop + spacing,
+      Math.min(top, viewportBottom - popupHeight - spacing)
+    );
 
     // Update popup position and make it visible
     this.currentPopup.style.cssText = `
@@ -772,13 +872,17 @@ class ImageInspector {
 
     this.currentPopup.addEventListener("mouseleave", (e) => {
       if (this.isCardDragging) return;
-      
+
       // Check if mouse is moving to the image
       const relatedTarget = e.relatedTarget;
-      if (relatedTarget && this.currentImage && this.currentImage.contains(relatedTarget)) {
+      if (
+        relatedTarget &&
+        this.currentImage &&
+        this.currentImage.contains(relatedTarget)
+      ) {
         return;
       }
-      
+
       // Mouse left popup and not going to image - hide immediately
       this.hideImageData();
     });
@@ -790,9 +894,10 @@ class ImageInspector {
 
   getBasicImageData(img) {
     const imgSrc = img.src || img.getAttribute("src") || "N/A";
-    const title = this.originalTitle !== null ? this.originalTitle : (img.title || "N/A");
+    const title =
+      this.originalTitle !== null ? this.originalTitle : img.title || "N/A";
 
-      return {
+    return {
       src: imgSrc,
       name: this.getImageName(img),
       alt: img.alt || "N/A",
@@ -838,7 +943,7 @@ class ImageInspector {
         }
       } catch (e) {
         try {
-        response = await fetch(imgSrc, { cache: "force-cache" });
+          response = await fetch(imgSrc, { cache: "force-cache" });
           if (!response.ok) {
             throw new Error(`HTTP ${response.status}`);
           }
@@ -855,10 +960,10 @@ class ImageInspector {
         const parsedSize = parseInt(contentLength, 10);
         if (!isNaN(parsedSize)) {
           size = this.formatFileSize(parsedSize);
-      } else {
-        const blob = await response.blob();
+        } else {
+          const blob = await response.blob();
           size = this.formatFileSize(blob.size);
-      }
+        }
       } else {
         const blob = await response.blob();
         size = this.formatFileSize(blob.size);
@@ -913,7 +1018,7 @@ class ImageInspector {
       this.currentPopup.remove();
       this.currentPopup = null;
     }
-    
+
     // Restore title attribute if it was removed
     if (this.currentImage && this.originalTitle !== null) {
       if (this.originalTitle === "") {
@@ -923,7 +1028,7 @@ class ImageInspector {
       }
       this.originalTitle = null;
     }
-    
+
     this.currentImage = null;
     if (this.hideTimeout) {
       clearTimeout(this.hideTimeout);
@@ -951,7 +1056,7 @@ class ImageInspector {
 
     const attributes = imgElement.attributes;
     let hasTitleAttribute = false;
-    
+
     for (let i = 0; i < attributes.length; i++) {
       const attr = attributes[i];
       if (attr.name === "title") {
@@ -962,7 +1067,11 @@ class ImageInspector {
     }
 
     // If title was removed but we have the original, add it back
-    if (!hasTitleAttribute && this.originalTitle !== null && this.originalTitle !== "") {
+    if (
+      !hasTitleAttribute &&
+      this.originalTitle !== null &&
+      this.originalTitle !== ""
+    ) {
       const escapedTitle = this.originalTitle.replace(/"/g, "&quot;");
       tag += ` title="${escapedTitle}"`;
     }

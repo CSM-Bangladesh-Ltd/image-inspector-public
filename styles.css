@@ -5,11 +5,13 @@
   right: 20px !important;
   z-index: 10000 !important;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-  cursor: move !important;
+  cursor: default !important;
   user-select: none !important;
   margin: 0 !important;
   padding: 0 !important;
   box-sizing: border-box !important;
+  display: flex !important;
+  align-items: center !important;
 }
 
 #fetch-image-data-toggle .toggle-switch {
@@ -57,11 +59,11 @@
 
 #fetch-image-data-toggle .toggle-slider i.fa-image {
   color: #059669 !important;
-  }
+}
 
 #fetch-image-data-toggle .toggle-slider i.fa-times {
   color: #ef4444 !important;
-  }
+}
 
 #fetch-image-data-toggle .toggle-switch.enabled .toggle-slider {
   transform: translateX(31px) !important;
@@ -70,6 +72,33 @@
 #fetch-image-data-toggle .toggle-icon {
   font-size: 10px !important;
   color: #6b7280 !important;
+}
+
+#fetch-image-data-toggle .toggle-drag-handle {
+  position: absolute !important;
+  top: 50% !important;
+  right: -18px !important;
+  transform: translateY(-50%) !important;
+  width: 16px !important;
+  height: 28px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: grab !important;
+  color: #9ca3af !important;
+  font-size: 12px !important;
+  user-select: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+}
+
+#fetch-image-data-toggle .toggle-drag-handle:active {
+  cursor: grabbing !important;
+}
+
+#fetch-image-data-toggle .toggle-drag-handle i {
+  pointer-events: none !important;
 }
 
 /* Image Data Popup Card Styles */
@@ -226,7 +255,6 @@
 #fetch-image-data-popup .fidp-copy-btn:active {
   transform: scale(0.95) !important;
 }
-
 
 /* Card Footer */
 #fetch-image-data-popup .fidp-card-footer {
