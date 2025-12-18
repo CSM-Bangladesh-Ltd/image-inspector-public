@@ -71,12 +71,8 @@ class ImageInspector {
   injectStyles() {
     if (document.getElementById("fetch-image-data-styles")) return;
 
-    const fontAwesome = document.createElement("link");
-    fontAwesome.id = "fontawesome-css";
-    fontAwesome.rel = "stylesheet";
-    fontAwesome.href =
-      "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css";
-    document.head.appendChild(fontAwesome);
+    // No longer loading Font Awesome - using inline SVG icons instead
+    // This prevents conflicts with site's Font Awesome library
   }
 
   async createToggleButton(savedPosition) {
@@ -89,16 +85,19 @@ class ImageInspector {
 
     this.toggleButton = document.createElement("div");
     this.toggleButton.id = "fetch-image-data-toggle";
+    // Use inline SVG icons to avoid Font Awesome conflicts
+    const imageIcon = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" fill="currentColor"/></svg>`;
+    const timesIcon = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" fill="currentColor"/></svg>`;
+    const gripIcon = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="9" cy="5" r="1.5" fill="currentColor"/><circle cx="9" cy="12" r="1.5" fill="currentColor"/><circle cx="9" cy="19" r="1.5" fill="currentColor"/><circle cx="15" cy="5" r="1.5" fill="currentColor"/><circle cx="15" cy="12" r="1.5" fill="currentColor"/><circle cx="15" cy="19" r="1.5" fill="currentColor"/></svg>`;
+
     this.toggleButton.innerHTML = `
+      <div class="toggle-drag-handle">
+        ${gripIcon}
+      </div>
       <div class="toggle-switch ${this.isEnabled ? "enabled" : "disabled"}">
         <div class="toggle-slider">
-          <i class="fas fa-${
-            this.isEnabled ? "image" : "times"
-          } toggle-icon"></i>
+          ${this.isEnabled ? imageIcon : timesIcon}
         </div>
-      </div>
-      <div class="toggle-drag-handle">
-        <i class="fas fa-grip-vertical"></i>
       </div>
     `;
 
@@ -177,10 +176,15 @@ class ImageInspector {
   setupDragFunctionality() {
     if (!this.toggleButton) return;
 
+    // Make the entire button draggable, but exclude the toggle switch itself
+    const toggleSwitch = this.toggleButton.querySelector(".toggle-switch");
     const dragHandle = this.toggleButton.querySelector(".toggle-drag-handle");
-    if (!dragHandle) return;
 
-    dragHandle.addEventListener("mousedown", (e) => {
+    const handleDragStart = (e) => {
+      // Don't start drag if clicking directly on the toggle switch
+      if (e.target.closest(".toggle-switch")) {
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
 
@@ -217,13 +221,15 @@ class ImageInspector {
         let newX = moveEvent.clientX - offsetX;
         let newY = moveEvent.clientY - offsetY;
 
-        // Constrain to viewport bounds
+        // Constrain to viewport bounds (account for drag handle on left, 18px)
         const viewportWidth = window.innerWidth;
         const viewportHeight = window.innerHeight;
-        const maxX = viewportWidth - buttonWidth;
+        const dragHandleWidth = 18;
+        const totalWidth = buttonWidth + dragHandleWidth;
+        const maxX = viewportWidth - totalWidth;
         const maxY = viewportHeight - buttonHeight;
 
-        newX = Math.max(0, Math.min(newX, maxX));
+        newX = Math.max(dragHandleWidth, Math.min(newX, maxX));
         newY = Math.max(0, Math.min(newY, maxY));
 
         // Update button position immediately using left/top with !important to override CSS
@@ -254,8 +260,10 @@ class ImageInspector {
             const buttonWidth = this.toggleButton.getBoundingClientRect().width;
             const buttonHeight =
               this.toggleButton.getBoundingClientRect().height;
+            const dragHandleWidth = 18;
+            const totalWidth = buttonWidth + dragHandleWidth;
             const threshold = 50;
-            const maxX = viewportWidth - buttonWidth;
+            const maxX = viewportWidth - totalWidth;
             const maxY = viewportHeight - buttonHeight;
 
             // Determine if we should use right/bottom positioning
@@ -263,7 +271,7 @@ class ImageInspector {
               currentLeft > maxX - threshold ||
               currentTop > maxY - threshold
             ) {
-              const right = viewportWidth - currentLeft - buttonWidth;
+              const right = viewportWidth - currentLeft - totalWidth;
               const bottom = viewportHeight - currentTop - buttonHeight;
 
               this.toggleButton.style.setProperty("left", "auto", "important");
@@ -311,7 +319,13 @@ class ImageInspector {
 
       document.addEventListener("mousemove", handleMouseMove);
       document.addEventListener("mouseup", handleMouseUp);
-    });
+    };
+
+    // Attach drag to both the button container and drag handle
+    this.toggleButton.addEventListener("mousedown", handleDragStart);
+    if (dragHandle) {
+      dragHandle.addEventListener("mousedown", handleDragStart);
+    }
   }
 
   ensureButtonInViewport() {
@@ -328,11 +342,15 @@ class ImageInspector {
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
 
-    // Check if button is out of bounds
+    // Account for drag handle width (18px) when checking bounds
+    const dragHandleWidth = 18;
+    const totalWidth = buttonWidth + dragHandleWidth;
+
+    // Check if button (including drag handle) is out of bounds
     const isOutOfBounds =
       rect.left < 0 ||
       rect.top < 0 ||
-      rect.right > viewportWidth ||
+      rect.right + dragHandleWidth > viewportWidth ||
       rect.bottom > viewportHeight;
 
     if (isOutOfBounds) {
@@ -355,6 +373,10 @@ class ImageInspector {
 
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
+
+    // Account for drag handle width (18px on the left side now)
+    const dragHandleWidth = 18;
+    const totalWidth = buttonWidth + dragHandleWidth;
 
     let currentLeft = parseFloat(this.toggleButton.style.left);
     let currentTop = parseFloat(this.toggleButton.style.top);
@@ -390,15 +412,17 @@ class ImageInspector {
       actualTop = rect.top;
     }
 
-    const maxX = viewportWidth - buttonWidth;
+    // Ensure button (including drag handle) stays within viewport
+    const maxX = viewportWidth - totalWidth;
     const maxY = viewportHeight - buttonHeight;
 
-    let newLeft = Math.max(0, Math.min(actualLeft, maxX));
+    // Account for drag handle on the left - ensure we have space for it
+    let newLeft = Math.max(dragHandleWidth, Math.min(actualLeft, maxX));
     let newTop = Math.max(0, Math.min(actualTop, maxY));
 
     const distanceFromLeft = newLeft;
     const distanceFromTop = newTop;
-    const distanceFromRight = viewportWidth - newLeft - buttonWidth;
+    const distanceFromRight = viewportWidth - newLeft - totalWidth;
     const distanceFromBottom = viewportHeight - newTop - buttonHeight;
 
     const useRightBottom =
@@ -406,7 +430,8 @@ class ImageInspector {
       distanceFromBottom < distanceFromTop;
 
     if (useRightBottom) {
-      const newRight = viewportWidth - newLeft - buttonWidth;
+      // When using right/bottom, account for drag handle on left
+      const newRight = viewportWidth - newLeft - totalWidth;
       const newBottom = viewportHeight - newTop - buttonHeight;
 
       this.toggleButton.style.setProperty("left", "auto", "important");
@@ -451,8 +476,13 @@ class ImageInspector {
       this.isEnabled ? "enabled" : "disabled"
     }`;
 
-    const icon = button.querySelector("i");
-    icon.className = `fas fa-${this.isEnabled ? "image" : "times"} toggle-icon`;
+    // Update SVG icon
+    const imageIcon = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" fill="currentColor"/></svg>`;
+    const timesIcon = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" fill="currentColor"/></svg>`;
+    const slider = button.querySelector(".toggle-slider");
+    if (slider) {
+      slider.innerHTML = this.isEnabled ? imageIcon : timesIcon;
+    }
 
     if (savedPosition) {
       if (
@@ -615,11 +645,12 @@ class ImageInspector {
         this.isEnabled ? "enabled" : "disabled"
       }`;
 
-      const icon = button.querySelector("i");
-      if (icon) {
-        icon.className = `fas fa-${
-          this.isEnabled ? "image" : "times"
-        } toggle-icon`;
+      // Update SVG icon
+      const imageIcon = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" fill="currentColor"/></svg>`;
+      const timesIcon = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" fill="currentColor"/></svg>`;
+      const slider = button.querySelector(".toggle-slider");
+      if (slider) {
+        slider.innerHTML = this.isEnabled ? imageIcon : timesIcon;
       }
     }
 
@@ -1100,6 +1131,25 @@ class ImageInspector {
     return div.innerHTML;
   }
 
+  getSVGIcon(iconName) {
+    const icons = {
+      image: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" fill="currentColor"/></svg>`,
+      link: `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z" fill="currentColor"/></svg>`,
+      copy: `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" fill="currentColor"/></svg>`,
+      file: `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z" fill="currentColor"/></svg>`,
+      tag: `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M17.63 5.84C17.27 5.33 16.67 5 16 5L5 5.01C3.9 5.01 3 5.9 3 7.01v9.98c0 1.1.9 1.99 2 1.99L16 19c.67 0 1.27-.33 1.63-.84L22 12l-4.37-6.16z" fill="currentColor"/></svg>`,
+      heading: `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 4v3h5.5v12h3V7H19V4H5z" fill="currentColor"/></svg>`,
+      expand: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z" fill="currentColor"/></svg>`,
+      code: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0L19.2 12l-4.6-4.6L16 6l6 6-6 6-1.4-1.4z" fill="currentColor"/></svg>`,
+      weight: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20 6h-2.18c.11-.31.18-.65.18-1 0-1.66-1.34-3-3-3-1.05 0-1.96.54-2.5 1.35l-.5.67-.5-.68C10.96 2.54 10.05 2 9 2 7.34 2 6 3.34 6 5c0 .35.07.69.18 1H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-5-2c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zM9 4c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm11 15H4v-2h16v2zm0-5H4V8h5.08L7 10.83 8.62 12 11 8.76l1-1.36 1 1.36L15.38 12 18 10.83 16.92 8H20v6z" fill="currentColor"/></svg>`,
+      clock: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z" fill="currentColor"/></svg>`,
+      download: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" fill="currentColor"/></svg>`,
+      check: `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" fill="currentColor"/></svg>`,
+      warning: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z" fill="currentColor"/></svg>`,
+    };
+    return icons[iconName] || "";
+  }
+
   createPopupHTML(data, imgElement) {
     const escapedSrc = this.escapeHtml(data.src);
     const escapedName = this.escapeHtml(data.name);
@@ -1110,59 +1160,59 @@ class ImageInspector {
       <div class="fidp-image-data-card">
       <div class="fidp-card-header">
         <h3>
-          <i class="fas fa-image"></i>
+          ${this.getSVGIcon("image")}
           Image Inspector
         </h3>
       </div>
       <div class="fidp-card-content">
         <div class="fidp-data-row">
           <label style="color: #007bff">
-            <i class="fas fa-link" style="color: #007bff"></i>
+            ${this.getSVGIcon("link")}
             Path:
           </label>
           <div class="fidp-data-value">
             <span class="fidp-value-text">${escapedSrc}</span>
             <button class="fidp-copy-btn" data-copy="${escapedSrc}">
-              <i class="fas fa-copy"></i>
+              ${this.getSVGIcon("copy")}
             </button>
           </div>
         </div>
 
         <div class="fidp-data-row">
           <label style="color: #7c3aed">
-            <i class="fas fa-file" style="color: #7c3aed"></i>
+            ${this.getSVGIcon("file")}
             Name:
           </label>
           <div class="fidp-data-value">
             <span class="fidp-value-text">${escapedName}</span>
             <button class="fidp-copy-btn" data-copy="${escapedName}">
-              <i class="fas fa-copy"></i>
+              ${this.getSVGIcon("copy")}
             </button>
           </div>
         </div>
 
         <div class="fidp-data-row">
           <label style="color: #208142">
-            <i class="fas fa-tag" style="color: #208142"></i>
+            ${this.getSVGIcon("tag")}
             Alt:
           </label>
           <div class="fidp-data-value">
             <span class="fidp-value-text">${escapedAlt}</span>
             <button class="fidp-copy-btn" data-copy="${escapedAlt}">
-              <i class="fas fa-copy"></i>
+              ${this.getSVGIcon("copy")}
             </button>
           </div>
         </div>
 
         <div class="fidp-data-row">
           <label style="color: #a83a3a">
-            <i class="fas fa-heading" style="color: #a83a3a"></i>
+            ${this.getSVGIcon("heading")}
             Title:
           </label>
           <div class="fidp-data-value">
             <span class="fidp-value-text">${escapedTitle}</span>
             <button class="fidp-copy-btn" data-copy="${escapedTitle}">
-              <i class="fas fa-copy"></i>
+              ${this.getSVGIcon("copy")}
             </button>
           </div>
         </div>
@@ -1171,14 +1221,14 @@ class ImageInspector {
       <div class="fidp-card-footer">
         <div class="fidp-footer-row">
           <div class="fidp-footer-badge fidp-rendered-badge">
-            <i class="fas fa-expand-arrows-alt"></i>
+            ${this.getSVGIcon("expand")}
             <span class="fidp-badge-label">Rendered</span>
             <span class="fidp-badge-value"
               >${data.renderedSize} (${data.renderedAspectRatio})</span
             >
           </div>
           <div class="fidp-footer-badge fidp-intrinsic-ratio">
-            <i class="fas fa-expand"></i>
+            ${this.getSVGIcon("expand")}
             <span class="fidp-badge-label">Intrinsic</span>
             <span class="fidp-badge-value"
               >${data.intrinsicSize} (${data.intrinsicAspectRatio})</span
@@ -1188,7 +1238,7 @@ class ImageInspector {
             data,
             imgElement
           ).replace(/"/g, "&quot;")}">
-            <i class="fas fa-code"></i>
+            ${this.getSVGIcon("code")}
             <span class="fidp-badge-label">Copy Tag</span>
             <span class="fidp-badge-value">HTML</span>
           </div>
@@ -1196,17 +1246,17 @@ class ImageInspector {
 
         <div class="fidp-footer-row">
           <div class="fidp-footer-badge fidp-size-badge">
-            <i class="fas fa-weight"></i>
+            ${this.getSVGIcon("weight")}
             <span class="fidp-badge-label">File Size</span>
             <span class="fidp-badge-value">${data.size}</span>
           </div>
           <div class="fidp-footer-badge fidp-intrinsic-badge">
-            <i class="fas fa-clock"></i>
+            ${this.getSVGIcon("clock")}
             <span class="fidp-badge-label">Load Time</span>
             <span class="fidp-badge-value">${data.loadTime}</span>
           </div>
           <div class="fidp-footer-badge fidp-download-badge" data-src="${escapedSrc}">
-            <i class="fas fa-download"></i>
+            ${this.getSVGIcon("download")}
             <span class="fidp-badge-label">Download</span>
             <span class="fidp-badge-value">Image</span>
           </div>
@@ -1269,7 +1319,7 @@ class ImageInspector {
 
   showCopyFeedback(button) {
     const originalHTML = button.innerHTML;
-    button.innerHTML = `<i class="fas fa-check"></i>`;
+    button.innerHTML = this.getSVGIcon("check");
     button.style.background = "#d1fae5";
     button.style.borderColor = "#10b981";
     button.style.color = "#10b981";
@@ -1312,7 +1362,7 @@ class ImageInspector {
 
     const originalHTML = downloadButton.innerHTML;
     downloadButton.innerHTML = `
-      <i class="fas fa-exclamation-triangle"></i>
+      ${this.getSVGIcon("warning")}
       <span class="fidp-badge-label">Error</span>
       <span class="fidp-badge-value">Failed</span>
     `;
@@ -1329,7 +1379,7 @@ class ImageInspector {
   showCopyTagFeedback(button) {
     const originalHTML = button.innerHTML;
     button.innerHTML = `
-      <i class="fas fa-check"></i>
+      ${this.getSVGIcon("check")}
       <span class="fidp-badge-label">Copied</span>
       <span class="fidp-badge-value">HTML</span>
     `;
@@ -1346,7 +1396,7 @@ class ImageInspector {
   showDownloadFeedback(button) {
     const originalHTML = button.innerHTML;
     button.innerHTML = `
-      <i class="fas fa-check"></i>
+      ${this.getSVGIcon("check")}
       <span class="fidp-badge-label">Downloaded</span>
       <span class="fidp-badge-value">Success</span>
     `;
