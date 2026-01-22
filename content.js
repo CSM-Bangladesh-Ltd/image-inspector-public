@@ -66,6 +66,39 @@ class ImageInspector {
         }
       }, 100);
     }
+
+    // Listen for storage changes to sync toggle state across all tabs
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName === "local" && changes.imageDataEnabled) {
+        const newValue = changes.imageDataEnabled.newValue;
+        // Only update if the value actually changed (to avoid unnecessary updates)
+        if (this.isEnabled !== newValue) {
+          this.isEnabled = newValue;
+          this.updateToggleButtonVisualState();
+
+          // If disabling, close any open popup and restore title
+          if (!this.isEnabled && this.currentPopup) {
+            this.currentPopup.remove();
+            this.currentPopup = null;
+          }
+
+          // Restore title attribute if extension is being disabled
+          if (
+            !this.isEnabled &&
+            this.currentImage &&
+            this.originalTitle !== null
+          ) {
+            if (this.originalTitle === "") {
+              this.currentImage.removeAttribute("title");
+            } else {
+              this.currentImage.title = this.originalTitle;
+            }
+            this.originalTitle = null;
+            this.currentImage = null;
+          }
+        }
+      }
+    });
   }
 
   injectStyles() {
@@ -86,8 +119,8 @@ class ImageInspector {
     this.toggleButton = document.createElement("div");
     this.toggleButton.id = "fetch-image-data-toggle";
     // Use inline SVG icons to avoid Font Awesome conflicts
-    const imageIcon = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" fill="currentColor"/></svg>`;
-    const timesIcon = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" fill="currentColor"/></svg>`;
+    const imageIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" fill="currentColor"/></svg>`;
+    const timesIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" fill="currentColor"/></svg>`;
     const gripIcon = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="9" cy="5" r="1.5" fill="currentColor"/><circle cx="9" cy="12" r="1.5" fill="currentColor"/><circle cx="9" cy="19" r="1.5" fill="currentColor"/><circle cx="15" cy="5" r="1.5" fill="currentColor"/><circle cx="15" cy="12" r="1.5" fill="currentColor"/><circle cx="15" cy="19" r="1.5" fill="currentColor"/></svg>`;
 
     this.toggleButton.innerHTML = `
@@ -248,60 +281,21 @@ class ImageInspector {
           const currentLeft = parseFloat(this.toggleButton.style.left);
           const currentTop = parseFloat(this.toggleButton.style.top);
 
-          // If we have valid left/top values, use them
+          // If we have valid left/top values, save them as-is
+          // Don't automatically switch positioning systems - respect user's exact placement
           if (
             !isNaN(currentLeft) &&
             !isNaN(currentTop) &&
             this.toggleButton.style.left !== "" &&
             this.toggleButton.style.top !== ""
           ) {
-            const viewportWidth = window.innerWidth;
-            const viewportHeight = window.innerHeight;
-            const buttonWidth = this.toggleButton.getBoundingClientRect().width;
-            const buttonHeight =
-              this.toggleButton.getBoundingClientRect().height;
-            const dragHandleWidth = 18;
-            const totalWidth = buttonWidth + dragHandleWidth;
-            const threshold = 50;
-            const maxX = viewportWidth - totalWidth;
-            const maxY = viewportHeight - buttonHeight;
-
-            // Determine if we should use right/bottom positioning
-            if (
-              currentLeft > maxX - threshold ||
-              currentTop > maxY - threshold
-            ) {
-              const right = viewportWidth - currentLeft - totalWidth;
-              const bottom = viewportHeight - currentTop - buttonHeight;
-
-              this.toggleButton.style.setProperty("left", "auto", "important");
-              this.toggleButton.style.setProperty("top", "auto", "important");
-              this.toggleButton.style.setProperty(
-                "right",
-                `${right}px`,
-                "important"
-              );
-              this.toggleButton.style.setProperty(
-                "bottom",
-                `${bottom}px`,
-                "important"
-              );
-
-              chrome.storage.local.set({
-                toggleButtonPosition: {
-                  right: right,
-                  bottom: bottom,
-                },
-              });
-            } else {
-              // Keep using left/top and save it
-              chrome.storage.local.set({
-                toggleButtonPosition: {
-                  left: currentLeft,
-                  top: currentTop,
-                },
-              });
-            }
+            // Always save as left/top to preserve exact user placement
+            chrome.storage.local.set({
+              toggleButtonPosition: {
+                left: currentLeft,
+                top: currentTop,
+              },
+            });
           }
 
           // Set flag to prevent adjustToggleButtonPosition from interfering
@@ -343,14 +337,14 @@ class ImageInspector {
     const viewportHeight = window.innerHeight;
 
     // Account for drag handle width (18px) when checking bounds
+    // Drag handle is positioned at left: -18px, so it extends to the left of the button
     const dragHandleWidth = 18;
-    const totalWidth = buttonWidth + dragHandleWidth;
 
-    // Check if button (including drag handle) is out of bounds
+    // Check if button (including drag handle on the left) is out of bounds
     const isOutOfBounds =
-      rect.left < 0 ||
+      rect.left - dragHandleWidth < 0 ||
       rect.top < 0 ||
-      rect.right + dragHandleWidth > viewportWidth ||
+      rect.right > viewportWidth ||
       rect.bottom > viewportHeight;
 
     if (isOutOfBounds) {
@@ -425,9 +419,25 @@ class ImageInspector {
     const distanceFromRight = viewportWidth - newLeft - totalWidth;
     const distanceFromBottom = viewportHeight - newTop - buttonHeight;
 
-    const useRightBottom =
-      distanceFromRight < distanceFromLeft ||
-      distanceFromBottom < distanceFromTop;
+    // Only switch positioning system if button is actually very close to the opposite edge
+    // This prevents unnecessary repositioning when button is in the middle of the viewport
+    const edgeThreshold = 150; // Only switch if within 150px of the edge
+
+    // Preserve current positioning system unless button is near the opposite edge
+    let useRightBottom;
+    if (isUsingRightBottom) {
+      // Currently using right/bottom - keep it unless very close to left/top edge
+      useRightBottom = !(
+        distanceFromLeft < edgeThreshold || distanceFromTop < edgeThreshold
+      );
+    } else if (isUsingLeftTop) {
+      // Currently using left/top - only switch if very close to right/bottom edge
+      useRightBottom =
+        distanceFromRight < edgeThreshold || distanceFromBottom < edgeThreshold;
+    } else {
+      // No positioning system set - default to left/top (don't auto-switch to right/bottom)
+      useRightBottom = false;
+    }
 
     if (useRightBottom) {
       // When using right/bottom, account for drag handle on left
@@ -468,6 +478,25 @@ class ImageInspector {
     }
   }
 
+  updateToggleButtonVisualState() {
+    if (!this.toggleButton) return;
+
+    const button = this.toggleButton.querySelector(".toggle-switch");
+    if (!button) return;
+
+    button.className = `toggle-switch ${
+      this.isEnabled ? "enabled" : "disabled"
+    }`;
+
+    // Update SVG icon
+    const imageIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" fill="currentColor"/></svg>`;
+    const timesIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" fill="currentColor"/></svg>`;
+    const slider = button.querySelector(".toggle-slider");
+    if (slider) {
+      slider.innerHTML = this.isEnabled ? imageIcon : timesIcon;
+    }
+  }
+
   updateToggleButtonState(savedPosition) {
     if (!this.toggleButton) return;
 
@@ -477,8 +506,8 @@ class ImageInspector {
     }`;
 
     // Update SVG icon
-    const imageIcon = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" fill="currentColor"/></svg>`;
-    const timesIcon = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" fill="currentColor"/></svg>`;
+    const imageIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" fill="currentColor"/></svg>`;
+    const timesIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" fill="currentColor"/></svg>`;
     const slider = button.querySelector(".toggle-slider");
     if (slider) {
       slider.innerHTML = this.isEnabled ? imageIcon : timesIcon;
@@ -565,22 +594,6 @@ class ImageInspector {
     if (cardHeader) {
       cardHeader.addEventListener("mousedown", handleDragStart);
     }
-
-    if (cardContent) {
-      cardContent.style.cursor = "move";
-      cardContent.style.userSelect = "none";
-      cardContent.addEventListener("mousedown", handleDragStart);
-    }
-
-    if (cardFooter) {
-      cardFooter.style.cursor = "move";
-      cardFooter.style.userSelect = "none";
-      cardFooter.addEventListener("mousedown", (e) => {
-        if (!e.target.closest(".fidp-footer-badge")) {
-          handleDragStart(e);
-        }
-      });
-    }
   }
 
   handleCardDrag = (e) => {
@@ -646,8 +659,8 @@ class ImageInspector {
       }`;
 
       // Update SVG icon
-      const imageIcon = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" fill="currentColor"/></svg>`;
-      const timesIcon = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" fill="currentColor"/></svg>`;
+      const imageIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" fill="currentColor"/></svg>`;
+      const timesIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" fill="currentColor"/></svg>`;
       const slider = button.querySelector(".toggle-slider");
       if (slider) {
         slider.innerHTML = this.isEnabled ? imageIcon : timesIcon;
