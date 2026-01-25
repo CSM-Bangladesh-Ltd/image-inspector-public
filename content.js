@@ -121,7 +121,7 @@ class ImageInspector {
     // Use inline SVG icons to avoid Font Awesome conflicts
     const imageIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" fill="currentColor"/></svg>`;
     const timesIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" fill="currentColor"/></svg>`;
-    const gripIcon = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="9" cy="5" r="1.5" fill="currentColor"/><circle cx="9" cy="12" r="1.5" fill="currentColor"/><circle cx="9" cy="19" r="1.5" fill="currentColor"/><circle cx="15" cy="5" r="1.5" fill="currentColor"/><circle cx="15" cy="12" r="1.5" fill="currentColor"/><circle cx="15" cy="19" r="1.5" fill="currentColor"/></svg>`;
+    const gripIcon = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="5" cy="9" r="1.5" fill="currentColor"/><circle cx="12" cy="9" r="1.5" fill="currentColor"/><circle cx="19" cy="9" r="1.5" fill="currentColor"/><circle cx="5" cy="15" r="1.5" fill="currentColor"/><circle cx="12" cy="15" r="1.5" fill="currentColor"/><circle cx="19" cy="15" r="1.5" fill="currentColor"/></svg>`;
 
     this.toggleButton.innerHTML = `
       <div class="toggle-drag-handle">
@@ -135,39 +135,42 @@ class ImageInspector {
     `;
 
     if (savedPosition) {
-      if (
-        savedPosition.right !== undefined &&
-        savedPosition.bottom !== undefined
-      ) {
-        this.toggleButton.style.setProperty(
-          "right",
-          `${savedPosition.right}px`,
-          "important"
-        );
-        this.toggleButton.style.setProperty(
-          "bottom",
-          `${savedPosition.bottom}px`,
-          "important"
-        );
-        this.toggleButton.style.setProperty("left", "auto", "important");
-        this.toggleButton.style.setProperty("top", "auto", "important");
-      } else if (
-        savedPosition.left !== undefined &&
-        savedPosition.top !== undefined
-      ) {
-        this.toggleButton.style.setProperty(
-          "left",
-          `${savedPosition.left}px`,
-          "important"
-        );
+      // Always use right: 10px, only restore top position
+      if (savedPosition.top !== undefined) {
+        this.toggleButton.style.setProperty("right", "10px", "important");
         this.toggleButton.style.setProperty(
           "top",
           `${savedPosition.top}px`,
           "important"
         );
-        this.toggleButton.style.setProperty("right", "auto", "important");
+        this.toggleButton.style.setProperty("left", "auto", "important");
         this.toggleButton.style.setProperty("bottom", "auto", "important");
+      } else if (savedPosition.bottom !== undefined) {
+        // Convert bottom to top if needed (button not in DOM yet, use default height)
+        const viewportHeight = window.innerHeight;
+        const buttonHeight = 60; // Default height before measurement
+        const top = viewportHeight - savedPosition.bottom - buttonHeight;
+        this.toggleButton.style.setProperty("right", "10px", "important");
+        this.toggleButton.style.setProperty(
+          "top",
+          `${top}px`,
+          "important"
+        );
+        this.toggleButton.style.setProperty("left", "auto", "important");
+        this.toggleButton.style.setProperty("bottom", "auto", "important");
+      } else {
+        // No saved position, use default
+        this.toggleButton.style.setProperty("right", "10px", "important");
+        this.toggleButton.style.setProperty("bottom", "10px", "important");
+        this.toggleButton.style.setProperty("left", "auto", "important");
+        this.toggleButton.style.setProperty("top", "auto", "important");
       }
+    } else {
+      // No saved position, use default
+      this.toggleButton.style.setProperty("right", "20px", "important");
+      this.toggleButton.style.setProperty("bottom", "20px", "important");
+      this.toggleButton.style.setProperty("left", "auto", "important");
+      this.toggleButton.style.setProperty("top", "auto", "important");
     }
 
     document.body.appendChild(this.toggleButton);
@@ -223,26 +226,21 @@ class ImageInspector {
 
       // Get current button position from getBoundingClientRect (always viewport-relative)
       const rect = this.toggleButton.getBoundingClientRect();
-      const buttonWidth = rect.width;
       const buttonHeight = rect.height;
 
-      // Calculate offset from mouse to button's top-left corner
-      const offsetX = e.clientX - rect.left;
+      // Calculate offset from mouse to button's top edge (only vertical)
       const offsetY = e.clientY - rect.top;
 
       this.isButtonDragging = false;
       this.hasDragged = false;
-      this.buttonDragStartX = e.clientX;
       this.buttonDragStartY = e.clientY;
 
       const handleMouseMove = (moveEvent) => {
-        const deltaX = moveEvent.clientX - this.buttonDragStartX;
         const deltaY = moveEvent.clientY - this.buttonDragStartY;
 
-        // Check if user has moved enough to consider it a drag
+        // Check if user has moved enough vertically to consider it a drag
         if (!this.isButtonDragging) {
-          const moveDistance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
-          if (moveDistance > 5) {
+          if (Math.abs(deltaY) > 5) {
             this.isButtonDragging = true;
             this.hasDragged = true;
           } else {
@@ -250,25 +248,22 @@ class ImageInspector {
           }
         }
 
-        // Calculate new position: mouse position minus the offset
-        let newX = moveEvent.clientX - offsetX;
+        // Calculate new Y position: mouse position minus the offset
         let newY = moveEvent.clientY - offsetY;
 
-        // Constrain to viewport bounds (account for drag handle on left, 18px)
-        const viewportWidth = window.innerWidth;
+        // Constrain to viewport bounds with 10px buffer from top and bottom
+        // Account for drag handle below button (20px height + 8px margin = 28px)
         const viewportHeight = window.innerHeight;
-        const dragHandleWidth = 18;
-        const totalWidth = buttonWidth + dragHandleWidth;
-        const maxX = viewportWidth - totalWidth;
-        const maxY = viewportHeight - buttonHeight;
+        const buffer = 10;
+        const dragHandleSpace = 28; // 20px height + 8px margin-top
+        const maxY = viewportHeight - buttonHeight - dragHandleSpace - buffer;
 
-        newX = Math.max(dragHandleWidth, Math.min(newX, maxX));
-        newY = Math.max(0, Math.min(newY, maxY));
+        newY = Math.max(buffer, Math.min(newY, maxY));
 
-        // Update button position immediately using left/top with !important to override CSS
-        this.toggleButton.style.setProperty("left", `${newX}px`, "important");
+        // Update button position - only vertical movement, always 10px from right
+        this.toggleButton.style.setProperty("right", "10px", "important");
         this.toggleButton.style.setProperty("top", `${newY}px`, "important");
-        this.toggleButton.style.setProperty("right", "auto", "important");
+        this.toggleButton.style.setProperty("left", "auto", "important");
         this.toggleButton.style.setProperty("bottom", "auto", "important");
       };
 
@@ -277,22 +272,18 @@ class ImageInspector {
         document.removeEventListener("mouseup", handleMouseUp);
 
         if (this.isButtonDragging) {
-          // Get final position from the button's current style (not getBoundingClientRect)
-          const currentLeft = parseFloat(this.toggleButton.style.left);
+          // Get final position from the button's current style
           const currentTop = parseFloat(this.toggleButton.style.top);
 
-          // If we have valid left/top values, save them as-is
-          // Don't automatically switch positioning systems - respect user's exact placement
+          // Save position with right: 10px and top value
           if (
-            !isNaN(currentLeft) &&
             !isNaN(currentTop) &&
-            this.toggleButton.style.left !== "" &&
-            this.toggleButton.style.top !== ""
+            this.toggleButton.style.top !== "" &&
+            this.toggleButton.style.top !== "auto"
           ) {
-            // Always save as left/top to preserve exact user placement
             chrome.storage.local.set({
               toggleButtonPosition: {
-                left: currentLeft,
+                right: 10,
                 top: currentTop,
               },
             });
@@ -331,21 +322,16 @@ class ImageInspector {
       return;
 
     const rect = this.toggleButton.getBoundingClientRect();
-    const buttonWidth = rect.width;
     const buttonHeight = rect.height;
-    const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
+    const buffer = 10;
+    const dragHandleSpace = 28; // 20px height + 8px margin-top
 
-    // Account for drag handle width (18px) when checking bounds
-    // Drag handle is positioned at left: -18px, so it extends to the left of the button
-    const dragHandleWidth = 18;
-
-    // Check if button (including drag handle on the left) is out of bounds
+    // Check if button is out of bounds (10px buffer from top/bottom)
+    // Account for drag handle below button
     const isOutOfBounds =
-      rect.left - dragHandleWidth < 0 ||
-      rect.top < 0 ||
-      rect.right > viewportWidth ||
-      rect.bottom > viewportHeight;
+      rect.top < buffer ||
+      rect.bottom + dragHandleSpace > viewportHeight - buffer;
 
     if (isOutOfBounds) {
       // Only adjust if out of bounds
@@ -362,120 +348,44 @@ class ImageInspector {
       return;
 
     const rect = this.toggleButton.getBoundingClientRect();
-    const buttonWidth = rect.width || this.buttonWidth || 60;
-    const buttonHeight = rect.height || this.buttonHeight || 30;
+    const buttonHeight = rect.height || this.buttonHeight || 60;
 
-    const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
+    const buffer = 10;
 
-    // Account for drag handle width (18px on the left side now)
-    const dragHandleWidth = 18;
-    const totalWidth = buttonWidth + dragHandleWidth;
-
-    let currentLeft = parseFloat(this.toggleButton.style.left);
+    // Get current top position
     let currentTop = parseFloat(this.toggleButton.style.top);
-    let currentRight = parseFloat(this.toggleButton.style.right);
     let currentBottom = parseFloat(this.toggleButton.style.bottom);
 
-    const isUsingLeftTop =
-      !isNaN(currentLeft) &&
-      this.toggleButton.style.left !== "" &&
-      this.toggleButton.style.left !== "auto" &&
-      !isNaN(currentTop) &&
-      this.toggleButton.style.top !== "" &&
-      this.toggleButton.style.top !== "auto";
-    const isUsingRightBottom =
-      !isNaN(currentRight) &&
-      this.toggleButton.style.right !== "auto" &&
-      this.toggleButton.style.right !== "" &&
-      !isNaN(currentBottom) &&
-      this.toggleButton.style.bottom !== "auto" &&
-      this.toggleButton.style.bottom !== "";
+    let actualTop;
 
-    let actualLeft, actualTop;
-
-    if (isUsingLeftTop) {
-      actualLeft = currentLeft;
+    if (!isNaN(currentTop) && this.toggleButton.style.top !== "" && this.toggleButton.style.top !== "auto") {
       actualTop = currentTop;
-    } else if (isUsingRightBottom) {
-      actualLeft = viewportWidth - currentRight - buttonWidth;
+    } else if (!isNaN(currentBottom) && this.toggleButton.style.bottom !== "" && this.toggleButton.style.bottom !== "auto") {
       actualTop = viewportHeight - currentBottom - buttonHeight;
     } else {
       // Fallback to getBoundingClientRect if no style is set
-      actualLeft = rect.left;
       actualTop = rect.top;
     }
 
-    // Ensure button (including drag handle) stays within viewport
-    const maxX = viewportWidth - totalWidth;
-    const maxY = viewportHeight - buttonHeight;
+    // Ensure button stays within viewport with 10px buffer from top and bottom
+    // Account for drag handle below button (20px height + 8px margin = 28px)
+    const dragHandleSpace = 28;
+    const maxY = viewportHeight - buttonHeight - dragHandleSpace - buffer;
+    let newTop = Math.max(buffer, Math.min(actualTop, maxY));
 
-    // Account for drag handle on the left - ensure we have space for it
-    let newLeft = Math.max(dragHandleWidth, Math.min(actualLeft, maxX));
-    let newTop = Math.max(0, Math.min(actualTop, maxY));
-
-    const distanceFromLeft = newLeft;
-    const distanceFromTop = newTop;
-    const distanceFromRight = viewportWidth - newLeft - totalWidth;
-    const distanceFromBottom = viewportHeight - newTop - buttonHeight;
-
-    // Only switch positioning system if button is actually very close to the opposite edge
-    // This prevents unnecessary repositioning when button is in the middle of the viewport
-    const edgeThreshold = 150; // Only switch if within 150px of the edge
-
-    // Preserve current positioning system unless button is near the opposite edge
-    let useRightBottom;
-    if (isUsingRightBottom) {
-      // Currently using right/bottom - keep it unless very close to left/top edge
-      useRightBottom = !(
-        distanceFromLeft < edgeThreshold || distanceFromTop < edgeThreshold
-      );
-    } else if (isUsingLeftTop) {
-      // Currently using left/top - only switch if very close to right/bottom edge
-      useRightBottom =
-        distanceFromRight < edgeThreshold || distanceFromBottom < edgeThreshold;
-    } else {
-      // No positioning system set - default to left/top (don't auto-switch to right/bottom)
-      useRightBottom = false;
-    }
-
-    if (useRightBottom) {
-      // When using right/bottom, account for drag handle on left
-      const newRight = viewportWidth - newLeft - totalWidth;
-      const newBottom = viewportHeight - newTop - buttonHeight;
-
-      this.toggleButton.style.setProperty("left", "auto", "important");
-      this.toggleButton.style.setProperty("top", "auto", "important");
-      this.toggleButton.style.setProperty(
-        "right",
-        `${newRight}px`,
-        "important"
-      );
-      this.toggleButton.style.setProperty(
-        "bottom",
-        `${newBottom}px`,
-        "important"
-      );
+    // Always position 10px from right, only adjust top
+    this.toggleButton.style.setProperty("right", "10px", "important");
+    this.toggleButton.style.setProperty("top", `${newTop}px`, "important");
+    this.toggleButton.style.setProperty("left", "auto", "important");
+    this.toggleButton.style.setProperty("bottom", "auto", "important");
 
       chrome.storage.local.set({
         toggleButtonPosition: {
-          right: newRight,
-          bottom: newBottom,
-        },
-      });
-    } else {
-      this.toggleButton.style.setProperty("left", `${newLeft}px`, "important");
-      this.toggleButton.style.setProperty("top", `${newTop}px`, "important");
-      this.toggleButton.style.setProperty("right", "auto", "important");
-      this.toggleButton.style.setProperty("bottom", "auto", "important");
-
-      chrome.storage.local.set({
-        toggleButtonPosition: {
-          left: newLeft,
+          right: 10,
           top: newTop,
         },
       });
-    }
   }
 
   updateToggleButtonVisualState() {
@@ -514,39 +424,42 @@ class ImageInspector {
     }
 
     if (savedPosition) {
-      if (
-        savedPosition.right !== undefined &&
-        savedPosition.bottom !== undefined
-      ) {
-        this.toggleButton.style.setProperty(
-          "right",
-          `${savedPosition.right}px`,
-          "important"
-        );
-        this.toggleButton.style.setProperty(
-          "bottom",
-          `${savedPosition.bottom}px`,
-          "important"
-        );
-        this.toggleButton.style.setProperty("left", "auto", "important");
-        this.toggleButton.style.setProperty("top", "auto", "important");
-      } else if (
-        savedPosition.left !== undefined &&
-        savedPosition.top !== undefined
-      ) {
-        this.toggleButton.style.setProperty(
-          "left",
-          `${savedPosition.left}px`,
-          "important"
-        );
+      // Always use right: 10px, only restore top position
+      if (savedPosition.top !== undefined) {
+        this.toggleButton.style.setProperty("right", "10px", "important");
         this.toggleButton.style.setProperty(
           "top",
           `${savedPosition.top}px`,
           "important"
         );
-        this.toggleButton.style.setProperty("right", "auto", "important");
+        this.toggleButton.style.setProperty("left", "auto", "important");
         this.toggleButton.style.setProperty("bottom", "auto", "important");
+      } else if (savedPosition.bottom !== undefined) {
+        // Convert bottom to top if needed
+        const viewportHeight = window.innerHeight;
+        const buttonHeight = this.toggleButton.getBoundingClientRect().height || 60;
+        const top = viewportHeight - savedPosition.bottom - buttonHeight;
+        this.toggleButton.style.setProperty("right", "10px", "important");
+        this.toggleButton.style.setProperty(
+          "top",
+          `${top}px`,
+          "important"
+        );
+        this.toggleButton.style.setProperty("left", "auto", "important");
+        this.toggleButton.style.setProperty("bottom", "auto", "important");
+      } else {
+        // No saved position, use default
+        this.toggleButton.style.setProperty("right", "10px", "important");
+        this.toggleButton.style.setProperty("bottom", "10px", "important");
+        this.toggleButton.style.setProperty("left", "auto", "important");
+        this.toggleButton.style.setProperty("top", "auto", "important");
       }
+    } else {
+      // No saved position, use default
+      this.toggleButton.style.setProperty("right", "20px", "important");
+      this.toggleButton.style.setProperty("bottom", "20px", "important");
+      this.toggleButton.style.setProperty("left", "auto", "important");
+      this.toggleButton.style.setProperty("top", "auto", "important");
     }
   }
 

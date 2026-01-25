@@ -1,11 +1,11 @@
 /* Toggle Switch Styles */
 #fetch-image-data-toggle {
   position: fixed !important;
-  bottom: 20px !important;
-  right: 20px !important;
+  bottom: 10px !important;
+  right: 10px !important;
   z-index: 2147483647 !important;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-  cursor: move !important;
+  cursor: grab !important;
   user-select: none !important;
   margin: 0 !important;
   padding: 0 !important;
@@ -15,8 +15,8 @@
 }
 
 #fetch-image-data-toggle .toggle-switch {
-  width: 60px !important;
-  height: 28px !important;
+  width: 28px !important;
+  height: 60px !important;
   background: #e5e7eb !important;
   border-radius: 15px !important;
   position: relative !important;
@@ -75,23 +75,26 @@
 }
 
 #fetch-image-data-toggle .toggle-switch.enabled .toggle-slider {
-  transform: translateX(31px) !important;
+  transform: translateY(31px) !important;
 }
 
 #fetch-image-data-toggle .toggle-drag-handle {
   position: absolute !important;
-  top: 50% !important;
-  left: -18px !important;
-  transform: translateY(-50%) !important;
-  width: 18px !important;
-  height: 28px !important;
+  top: 100% !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  margin-top: 8px !important;
+  width: 20px !important;
+  height: 20px !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
   cursor: grab !important;
   color: #9ca3af !important;
   user-select: none !important;
-  margin: 0 !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  margin-bottom: 0 !important;
   padding: 0 !important;
   box-sizing: border-box !important;
   pointer-events: auto !important;
@@ -102,8 +105,8 @@
 }
 
 #fetch-image-data-toggle .toggle-drag-handle svg {
-  width: 12px !important;
-  height: 12px !important;
+  width: 16px !important;
+  height: 16px !important;
   display: block !important;
   pointer-events: none !important;
   fill: currentColor !important;
